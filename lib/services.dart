@@ -36,7 +36,6 @@ class BlogApi {
 
   final Dio dio;
   String? token;
-  final VoidCallback? onUnauthorized = null;
 
   Future<dynamic> call(
     String op, {

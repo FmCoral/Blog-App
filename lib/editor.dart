@@ -199,7 +199,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (result != null && mounted) _insert(result);
   }
 
-  Future<void> _image() async {
+  Future<void> _image({bool asCover = false}) async {
     if (_sending || _uploading) return;
     try {
       await _persist();
@@ -223,7 +223,12 @@ class _EditorScreenState extends State<EditorScreen>
       );
       if (!mounted) return;
       d.attachments.add((upload['id'] as num).toInt());
-      _insert('\n![图片](${upload['url']})\n');
+      if (asCover) {
+        d.setField('banner', upload['url'] as String);
+        _changed();
+      } else {
+        _insert('\n![图片](${upload['url']})\n');
+      }
       await _persist();
     } catch (e) {
       if (mounted) showMessage(context, e);
@@ -482,11 +487,59 @@ class _EditorScreenState extends State<EditorScreen>
                   TextField(
                     controller: banner,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: '封面图片 URL（可选）',
+                      suffixIcon: IconButton(
+                        tooltip: '从相册上传封面',
+                        icon: const Icon(Icons.photo_library_outlined),
+                        onPressed: _uploading
+                            ? null
+                            : () async {
+                                await _image(asCover: true);
+                                if (ctx.mounted) {
+                                  sheetState(
+                                    () => banner.text = d.field('banner'),
+                                  );
+                                }
+                              },
+                      ),
                     ),
                     onChanged: (value) {
                       d.setField('banner', value);
+                      _changed();
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        ['0', '1', '2'].contains(d.field('bannerStyle'))
+                        ? d.field('bannerStyle')
+                        : '0',
+                    decoration: const InputDecoration(labelText: '正文主图样式'),
+                    items: const [
+                      DropdownMenuItem(value: '0', child: Text('显示在顶部')),
+                      DropdownMenuItem(value: '1', child: Text('显示在顶部并模糊')),
+                      DropdownMenuItem(value: '2', child: Text('不显示')),
+                    ],
+                    onChanged: (value) {
+                      d.setField('bannerStyle', value!);
+                      _changed();
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        ['0', '1', '2'].contains(d.field('bannerascover'))
+                        ? d.field('bannerascover')
+                        : '1',
+                    decoration: const InputDecoration(labelText: '列表封面样式'),
+                    items: const [
+                      DropdownMenuItem(value: '1', child: Text('显示在标题上方')),
+                      DropdownMenuItem(value: '2', child: Text('作为标题背景')),
+                      DropdownMenuItem(value: '0', child: Text('不显示')),
+                    ],
+                    onChanged: (value) {
+                      d.setField('bannerascover', value!);
                       _changed();
                     },
                   ),
