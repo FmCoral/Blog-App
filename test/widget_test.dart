@@ -13,9 +13,9 @@ void main() {
           home: LoginScreen(api: api, onLogin: (_) async {}),
         ),
       );
-    await tester.tap(find.text('进入写作空间'));
+      await tester.tap(find.text('进入写作空间'));
       await tester.pump();
-    expect(find.text('请输入博客用户名和密码'), findsOneWidget);
+      expect(find.text('请输入博客用户名和密码'), findsOneWidget);
       expect(find.byType(TextField), findsNWidgets(2));
       final password = tester
           .widgetList<TextField>(find.byType(TextField))

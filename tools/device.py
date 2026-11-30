@@ -20,7 +20,7 @@ def tree():
     return ET.fromstring(raw)
 
 def require_app():
-    windows=adb('shell','dumpsys','window','windows').decode(errors='replace')
+    windows=adb('shell','dumpsys','window').decode(errors='replace')
     focused='\n'.join(line for line in windows.splitlines() if 'mCurrentFocus=' in line)
     if 'com.fmcoral.blog_app' not in focused:
         raise RuntimeError('The blog app is not foreground; refusing to inspect another app')
