@@ -156,7 +156,7 @@ class _SettingsTabState extends State<SettingsTab>
           ),
           const SizedBox(height: AppSpacing.xxl),
           Text(
-            'FM CORAL  /  WRITE YOUR DAYS',
+            'FmCoral  /  WRITE YOUR DAYS',
             textAlign: TextAlign.center,
             style: AppText.caption.copyWith(
               color: colors.textMuted.withValues(alpha: 0.8),

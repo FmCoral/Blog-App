@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
-        android:label="FmCoral 博客"
+        android:label="FmCoral"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:name="${applicationName}"

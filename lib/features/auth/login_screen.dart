@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const SizedBox(height: AppSpacing.xxl),
                     Text(
-                      'FM CORAL',
+                      'FmCoral',
                       textAlign: TextAlign.center,
                       style: AppText.caption.copyWith(
                         color: colors.brandText,
