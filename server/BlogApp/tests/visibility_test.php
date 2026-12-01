@@ -33,5 +33,11 @@ $action = (string)file_get_contents(__DIR__ . '/../Action.php');
 check('保存草稿应用可见性修正', strpos($action, 'BlogApp_Visibility::draftStatus') !== false, true);
 check('文章详情复用可见性规则', strpos($action, 'BlogApp_Visibility::of') !== false, true);
 
+// 权限对齐后台：贡献者及以上可登录，编辑及以上可管理全部文章。
+check('贡献者也可以登录', substr_count($action, "pass('contributor', true)") === 2, true);
+check('按用户组区分文章范围', strpos($action, 'private function canEditAll') !== false, true);
+check('非编辑只列出自己的文章', strpos($action, 'if (!$this->canEditAll())') !== false, true);
+check('非编辑不能操作他人文章', strpos($action, '无权操作这篇文章') !== false, true);
+
 echo $failures ? "\n$failures 项失败\n" : "\n全部通过\n";
 exit($failures ? 1 : 0);

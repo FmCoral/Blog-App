@@ -28,7 +28,7 @@ Android 手机写作客户端，接入 `https://blog.fmcoral.com` 的 Typecho �
 
 ## Typecho 插件
 
-插件仅管理当前博客，通过 Typecho 原有认证、编辑与上传流程工作。登录需要编辑或管理员权限，专用令牌默认 90 天过期；退出、修改账号密码或禁用插件可撤销会话。
+插件仅管理当前博客，通过 Typecho 原有认证、编辑与上传流程工作。登录需要撰写（贡献者）或更高权限：编辑及以上可管理全部文章，贡献者只能列出和打开自己的文章，与他人文章一致时返回 403。专用令牌默认 90 天过期；退出、修改账号密码或禁用插件可撤销会话。
 
 API：`https://blog.fmcoral.com/index.php/action/blog-app?op=health`。其余接口使用 `Authorization: Bearer ...`。`op` 包括 `login`、`me`、`logout`、`posts`、`post`、`taxonomy`、`save`、`upload` 和 `request`。
 

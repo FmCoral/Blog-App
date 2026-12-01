@@ -138,7 +138,7 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
                     ->expression('attempts', 'attempts + 1')->where('rate_key = ?', $rate));
             }
             if (!$this->user->login($name, $password, true)) { $this->fail('用户名或密码错误', 401); }
-            if (!$this->user->pass('editor', true)) { $this->fail('需要编辑或管理员权限', 403); }
+            if (!$this->user->pass('contributor', true)) { $this->fail('需要撰写或更高权限的账号', 403); }
             $token = bin2hex(random_bytes(32));
             $expires = time() + 90 * 86400;
             $this->db->query($this->db->insert('table.blog_app_tokens')->rows([
@@ -164,14 +164,20 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
             $this->fail('账号状态已变化，请重新登录', 401);
         }
         $this->user->simpleLogin($account, true);
-        if (!$this->user->pass('editor', true)) { $this->fail('账号没有编辑权限', 403); }
+        if (!$this->user->pass('contributor', true)) { $this->fail('账号没有撰写权限', 403); }
     }
 
     private function profile(): array
     {
         $active = \Typecho\Plugin::export()['activated'] ?? [];
+        $group = (string)$this->user->group;
+        $labels = ['administrator' => '管理员', 'editor' => '编辑', 'contributor' => '贡献者',
+            'subscriber' => '订阅者', 'visitor' => '游客'];
         return ['id' => (int)$this->user->uid, 'name' => $this->user->name,
             'screenName' => $this->user->screenName ?: $this->user->name,
+            'group' => $group, 'groupLabel' => $labels[$group] ?? $group,
+            // 与后台一致：编辑及以上可管理全部文章，贡献者只能管理自己的。
+            'canEditAll' => $this->user->pass('editor', true),
             'loginOnly' => isset($active['LoginOnly'])];
     }
 
@@ -183,11 +189,20 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
                 ->where('type = ?', 'tag')->order('count', \Typecho\Db::SORT_DESC)->limit(300))];
     }
 
+    /** 编辑及以上可管理全部文章，贡献者只能管理自己的。 */
+    private function canEditAll(): bool
+    {
+        return $this->user->pass('editor', true);
+    }
+
     private function postRow(int $id): array
     {
         $row = $this->db->fetchRow($this->db->select()->from('table.contents')
             ->where('cid = ?', $id)->where('type IN ?', ['post', 'post_draft']));
         if (!$row) { $this->fail('文章不存在', 404); }
+        if (!$this->canEditAll() && (int)$row['authorId'] !== (int)$this->user->uid) {
+            $this->fail('无权操作这篇文章', 403);
+        }
         return $row;
     }
 
@@ -261,6 +276,9 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
     {
         $page = max(1, (int)($_GET['page'] ?? 1));
         $query = $this->db->select()->from('table.contents')->where('type IN ?', ['post', 'post_draft']);
+        if (!$this->canEditAll()) {
+            $query->where('authorId = ?', (int)$this->user->uid);
+        }
         $search = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
         if ($search !== '') {
             // LIKE 通配符按字面量匹配，避免用户输入 % 或 _ 时命中全部文章。

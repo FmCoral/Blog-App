@@ -101,7 +101,10 @@ class _SettingsTabState extends State<SettingsTab>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'blog.fmcoral.com',
+                        [
+                          widget.user['groupLabel']?.toString() ?? '',
+                          'blog.fmcoral.com',
+                        ].where((part) => part.isNotEmpty).join(' · '),
                         style: AppText.caption.copyWith(
                           color: colors.textMuted,
                         ),
