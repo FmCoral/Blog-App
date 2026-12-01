@@ -70,15 +70,19 @@ class _HomeShellState extends State<HomeShell> {
   void _goTo(int index) {
     if (index == _index) return;
     setState(() => _index = index);
-    _pages.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-    );
+    // 直接跳页：animateToPage 会途经中间页触发 onPageChanged，
+    // 让选中胶囊先漂到中间再折返。过渡动画交给底栏镜头。
+    _pages.jumpToPage(index);
   }
 
+  bool _opening = false;
+
   Future<void> _open({Draft? draft, int? id}) async {
+    if (_opening) return;
+    _opening = true;
     try {
+      // 先收起键盘，返回首页时搜索框不会重新获得焦点。
+      FocusManager.instance.primaryFocus?.unfocus();
       if (draft == null && id != null) {
         final local = widget.drafts.forPost(id);
         if (local != null && (local.dirty || local.pending != null)) {
@@ -103,24 +107,26 @@ class _HomeShellState extends State<HomeShell> {
           if (resume == null) return;
           if (resume) draft = local;
         }
-        draft ??= Draft()
-          ..adopt(await widget.api.map('post', query: {'id': id}));
       }
       if (!mounted) return;
+      // 立即进编辑器，由编辑器自己在页内加载详情并转圈。
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
           builder: (_) => EditorScreen(
-            draft: draft ?? Draft(),
             api: widget.api,
             store: widget.drafts,
             loginOnly: widget.user['loginOnly'] == true,
+            draft: draft,
+            postId: draft == null ? id : null,
           ),
         ),
       );
       if (mounted) setState(() => _revision++);
     } catch (e) {
       if (mounted) showMessage(context, e);
+    } finally {
+      _opening = false;
     }
   }
 

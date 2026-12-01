@@ -14,12 +14,16 @@ import 'services.dart';
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
-    required this.draft,
     required this.api,
     required this.store,
     required this.loginOnly,
-  });
-  final Draft draft;
+    this.draft,
+    this.postId,
+  }) : assert(draft != null || postId != null);
+
+  /// 打开已有本地草稿时直接传入；只给 [postId] 时页面内自行拉取详情。
+  final Draft? draft;
+  final int? postId;
   final BlogApi api;
   final DraftStore store;
   final bool loginOnly;
@@ -29,7 +33,7 @@ class EditorScreen extends StatefulWidget {
 
 class _EditorScreenState extends State<EditorScreen>
     with WidgetsBindingObserver {
-  late final Draft d = widget.draft.copy();
+  late Draft d;
   late final _title = TextEditingController(text: d.title);
   late final _text = TextEditingController(text: d.text);
   final _bodyFocus = FocusNode();
@@ -38,6 +42,9 @@ class _EditorScreenState extends State<EditorScreen>
       _sending = false,
       _uploading = false,
       _allowPop = false;
+  bool _loading = false;
+  bool _applyingRemote = false;
+  String? _loadError;
   bool _conflict = false;
   double _uploadProgress = 0;
   String _saveHint = '本地自动保存';
@@ -49,8 +56,13 @@ class _EditorScreenState extends State<EditorScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    d = widget.draft?.copy() ?? Draft();
     _title.addListener(_changed);
     _text.addListener(_changed);
+    if (widget.draft == null) {
+      _loading = true;
+      _loadPost();
+    }
     _loadTaxonomy();
   }
 
@@ -90,7 +102,33 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  Future<void> _loadPost() async {
+    try {
+      final data = await widget.api.map('post', query: {'id': widget.postId});
+      if (!mounted) return;
+      final loaded = Draft()..adopt(data);
+      _applyingRemote = true;
+      setState(() {
+        d = loaded;
+        _title.text = loaded.title;
+        _text.text = loaded.text;
+        _saveHint = '已加载服务器内容';
+        _loading = false;
+        _loadError = null;
+      });
+      _applyingRemote = false;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = e.toString();
+        });
+      }
+    }
+  }
+
   void _changed() {
+    if (_applyingRemote) return;
     d.title = _title.text;
     d.text = _text.text;
     d.dirty = true;
@@ -566,8 +604,68 @@ class _EditorScreenState extends State<EditorScreen>
     await _persist();
   }
 
+  /// 只在页内等待详情，避免列表点击时先卡在上一页。
+  Widget _loadingView(BuildContext context) {
+    final colors = context.colors;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: '返回',
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        title: const Text('文章', style: TextStyle(fontSize: 18)),
+      ),
+      body: Center(
+        child: _loadError == null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: colors.brand),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '正在加载文章…',
+                    style: AppText.caption.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              )
+            : Padding(
+                padding: const EdgeInsets.all(AppSpacing.page),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off_rounded,
+                      size: 32,
+                      color: colors.danger,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      _loadError!,
+                      textAlign: TextAlign.center,
+                      style: AppText.body.copyWith(color: colors.text),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton(
+                      onPressed: () {
+                        setState(() {
+                          _loading = true;
+                          _loadError = null;
+                        });
+                        _loadPost();
+                      },
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_loading || _loadError != null) return _loadingView(context);
     final colors = context.colors;
     return PopScope(
       canPop: _allowPop,

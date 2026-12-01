@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import requests
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from r2 import ROOT,request
+from r2 import ROOT,delete,list_keys,request
 
 
 def main():
@@ -49,16 +49,26 @@ def main():
     public=requests.get(base+'/'+key,timeout=(25,180))
     public.raise_for_status()
     if hashlib.sha256(public.content).hexdigest()!=digest: raise ValueError('Public APK verification failed')
-    request('PUT',f'android/releases/{version}/manifest.json',manifest,'application/json')
     request('PUT','android/latest.json',manifest,'application/json','no-cache, max-age=0, must-revalidate')
     published=requests.get(base+'/android/latest.json',headers={'Cache-Control':'no-cache'},timeout=30)
     published.raise_for_status()
     if published.json()!=envelope: raise ValueError('Public version manifest has not refreshed')
+    # Only the newest release stays in the bucket: latest.json now points at it,
+    # so every older APK and manifest can go.
+    removed=_prune('android/releases/'+version+'/')
     output=ROOT/'build/release'
     output.mkdir(parents=True,exist_ok=True)
     (output/'latest.json').write_bytes(manifest)
     (output/'SHA256SUMS').write_text(digest+'  '+Path(args.apk).name+'\n')
-    print(f'Published {version} ({code}), verified SHA-256 through {base}')
+    print(f'Published {version} ({code}), verified SHA-256 through {base}, pruned {removed} old object(s)')
+
+
+def _prune(keep):
+    removed=0
+    for key in list_keys('android/releases/'):
+        if not key.startswith(keep):
+            delete(key); removed+=1
+    return removed
 
 
 def _exists(key):

@@ -265,7 +265,7 @@ class _ArticleCard extends StatelessWidget {
               Text(
                 displayDate(
                   DateTime.fromMillisecondsSinceEpoch(
-                    (post['modified'] as num).toInt() * 1000,
+                    (post['created'] ?? post['modified'] as num).toInt() * 1000,
                   ),
                 ),
                 style: AppText.caption.copyWith(color: colors.textMuted),

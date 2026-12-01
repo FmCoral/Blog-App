@@ -47,8 +47,9 @@ API：`https://blog.fmcoral.com/index.php/action/blog-app?op=health`。其余接
 下载路径：
 
 - `/android/latest.json`：Ed25519 签名清单，要求重新验证缓存。
-- `/android/releases/<version>/blog-app-<version>.apk`：不可覆盖的版本 APK。
-- `/android/releases/<version>/manifest.json`：历史版本清单。
+- `/android/releases/<version>/blog-app-<version>.apk`：当前版本 APK。
+
+发布成功后脚本会删除 `android/releases/` 下所有旧版本对象，R2 里只保留最新一个版本，与 `latest.json` 指向一致。
 
 App 检查清单签名、下载域名、版本号、文件大小和 SHA-256，再打开系统安装界面。首次安装更新可能需要用户允许此来源；系统安装需要用户确认。更新保留应用数据，遇到问题应发布更高构建号的修复版。
 

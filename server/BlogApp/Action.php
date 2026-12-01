@@ -273,8 +273,8 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
                 ->from('table.contents')->where('type = ?', 'revision')), 'parent'));
             $query->where('type = ? OR cid IN ?', 'post_draft', $parents ?: [0]);
         } elseif ($status === 'published') { $query->where('type = ?', 'post'); }
-        // Fetch 21 for a 20-item page using explicit offset.
-        $rows = $this->db->fetchAll($query->order('modified', \Typecho\Db::SORT_DESC)->limit(21)->offset(($page - 1) * 20));
+        // 列表按发布时间排序，编辑旧文章不会把它顶到最前面。
+        $rows = $this->db->fetchAll($query->order('created', \Typecho\Db::SORT_DESC)->limit(21)->offset(($page - 1) * 20));
         $more = count($rows) > 20;
         $items = [];
         foreach (array_slice($rows, 0, 20) as $row) {
@@ -282,7 +282,7 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
             $source = $draft ?: $row;
             $items[] = ['id' => (int)$row['cid'], 'title' => $this->decodeTitle($source['title'] ?? ''),
                 'status' => $row['type'] === 'post_draft' ? 'draft' : $row['status'],
-                'hasRevision' => (bool)$draft, 'modified' => (int)$source['modified'],
+                'hasRevision' => (bool)$draft, 'created' => (int)($row['created'] ?? 0),
                 'protected' => !empty($source['password']),
                 'excerpt' => mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags($source['text'] ?? ''))), 0, 120)];
         }
