@@ -5,7 +5,9 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'app.dart';
+import 'core/glass/glass.dart';
+import 'core/theme/app_tokens.dart';
+import 'core/widgets/app_widgets.dart';
 import 'models.dart';
 import 'services.dart';
 
@@ -338,10 +340,10 @@ class _EditorScreenState extends State<EditorScreen>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, sheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
-            24,
+            20,
             0,
-            24,
-            MediaQuery.viewInsetsOf(ctx).bottom + 24,
+            20,
+            MediaQuery.viewInsetsOf(ctx).bottom + 20,
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -356,7 +358,7 @@ class _EditorScreenState extends State<EditorScreen>
                       const Text(
                         '发布设置',
                         style: TextStyle(
-                          fontSize: 23,
+                          fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -383,6 +385,7 @@ class _EditorScreenState extends State<EditorScreen>
                     ),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     children: _categories.map((c) {
                       final id = int.parse(c['mid'].toString());
                       return FilterChip(
@@ -422,6 +425,7 @@ class _EditorScreenState extends State<EditorScreen>
                       padding: const EdgeInsets.only(top: 8),
                       child: Wrap(
                         spacing: 6,
+                        runSpacing: 6,
                         children: _suggestedTags
                             .take(12)
                             .map(
@@ -563,224 +567,296 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _allowPop,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _leave();
-    },
-    child: Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: '保存并返回',
-          onPressed: _leave,
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: Text(
-          d.id == null ? '写文章' : '编辑文章',
-          style: const TextStyle(fontSize: 18),
-        ),
-        actions: [
-          IconButton(
-            tooltip: _preview ? '继续编辑' : '预览',
-            onPressed: () {
-              FocusScope.of(context).unfocus();
-              setState(() => _preview = !_preview);
-            },
-            icon: Icon(
-              _preview ? Icons.edit_outlined : Icons.visibility_outlined,
-            ),
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: '保存并返回',
+            onPressed: _leave,
+            icon: const Icon(Icons.arrow_back_rounded),
           ),
-          IconButton(
-            tooltip: '发布设置',
-            onPressed: _sending || _uploading ? null : _settings,
-            icon: const Icon(Icons.tune_rounded),
+          title: Text(
+            d.id == null ? '写文章' : '编辑文章',
+            style: const TextStyle(fontSize: 18),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.cloud_done_outlined,
-                    size: 15,
-                    color: _saveHint.contains('失败') ? Colors.red : coralGreen,
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      _saveHint,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF73806D),
-                      ),
-                      maxLines: 2,
-                    ),
-                  ),
-                  Text(
-                    '${_text.text.runes.length} 字',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF73806D),
-                    ),
-                  ),
-                ],
-              ),
+          actionsPadding: const EdgeInsets.only(right: 12),
+          actions: [
+            GlassIconButton(
+              icon: _preview ? Icons.edit_outlined : Icons.visibility_outlined,
+              tooltip: _preview ? '继续编辑' : '预览',
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                setState(() => _preview = !_preview);
+              },
             ),
-            if (!d.markdown)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  '这篇文章保留 HTML 原文，保存时保持原格式。',
-                  style: TextStyle(fontSize: 12, color: coralGreen),
-                ),
-              ),
-            if (_conflict)
-              MaterialBanner(
-                content: const Text('本地内容已保留，请对照服务器版本合并后再保存。'),
-                actions: [
-                  TextButton(
-                    onPressed: _serverCopy,
-                    child: const Text('查看服务器副本'),
-                  ),
-                ],
-              ),
-            if (_uploading) LinearProgressIndicator(value: _uploadProgress),
-            Expanded(
-              child: _preview
-                  ? Markdown(
-                      data: '# ${_title.text}\n\n${_text.text}',
-                      selectable: true,
-                      padding: const EdgeInsets.all(24),
-                      onTapLink: (_, href, _) {
-                        final uri = Uri.tryParse(href ?? '');
-                        if (uri != null &&
-                            ['http', 'https'].contains(uri.scheme)) {
-                          launchUrl(uri, mode: LaunchMode.externalApplication);
-                        }
-                      },
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _title,
-                            readOnly: _sending,
-                            maxLines: null,
-                            style: const TextStyle(
-                              fontSize: 27,
-                              fontWeight: FontWeight.w700,
-                              height: 1.4,
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: '给文章起个标题',
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(
-                                vertical: 16,
-                              ),
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          Expanded(
-                            child: TextField(
-                              controller: _text,
-                              readOnly: _sending,
-                              focusNode: _bodyFocus,
-                              expands: true,
-                              maxLines: null,
-                              minLines: null,
-                              textAlignVertical: TextAlignVertical.top,
-                              keyboardType: TextInputType.multiline,
-                              style: const TextStyle(fontSize: 17, height: 1.8),
-                              decoration: const InputDecoration(
-                                hintText: '从这里开始，记录此刻的想法…',
-                                filled: false,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(
-                                  vertical: 20,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-            if (!_preview)
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    _tool('标题', Icons.title, () => _insert('\n## ')),
-                    _tool('加粗', Icons.format_bold, () => _insert('**', '**')),
-                    _tool('斜体', Icons.format_italic, () => _insert('*', '*')),
-                    _tool(
-                      '列表',
-                      Icons.format_list_bulleted,
-                      () => _insert('\n- '),
-                    ),
-                    _tool('引用', Icons.format_quote, () => _insert('\n> ')),
-                    _tool(
-                      '代码',
-                      Icons.code,
-                      () => _insert('\n```\n', '\n```\n'),
-                    ),
-                    _tool('链接', Icons.link, _link),
-                    _tool('插入图片', Icons.image_outlined, _image),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _sending || _uploading
-                          ? null
-                          : () => _save('draft'),
-                      child: const Text('保存到服务端'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _sending || _uploading
-                          ? null
-                          : () => _save('publish'),
-                      child: _sending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              d.id != null && d.status != 'draft'
-                                  ? '更新文章'
-                                  : '发布文章',
-                            ),
-                    ),
-                  ),
-                ],
-              ),
+            const SizedBox(width: 8),
+            GlassIconButton(
+              icon: Icons.tune_rounded,
+              tooltip: '发布设置',
+              onTap: _sending || _uploading ? null : _settings,
             ),
           ],
         ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.cloud_done_outlined,
+                      size: 15,
+                      color: _saveHint.contains('失败')
+                          ? colors.danger
+                          : colors.brand,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        _saveHint,
+                        style: AppText.caption.copyWith(
+                          color: colors.textMuted,
+                        ),
+                        maxLines: 2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_text.text.runes.length} 字',
+                      style: AppText.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (!d.markdown)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '这篇文章保留 HTML 原文，保存时保持原格式。',
+                      style: AppText.caption.copyWith(color: colors.brandText),
+                    ),
+                  ),
+                ),
+              if (_conflict)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: SectionCard(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.sync_problem_rounded,
+                          size: 18,
+                          color: colors.warning,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '本地内容已保留，请对照服务器版本合并后再保存。',
+                            style: AppText.caption.copyWith(color: colors.text),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _serverCopy,
+                          child: const Text('服务器副本'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_uploading)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: _uploadProgress,
+                      minHeight: 3,
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: _preview
+                    ? Markdown(
+                        data: '# ${_title.text}\n\n${_text.text}',
+                        selectable: true,
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                        styleSheet: MarkdownStyleSheet.fromTheme(
+                          Theme.of(context),
+                        ),
+                        onTapLink: (_, href, _) {
+                          final uri = Uri.tryParse(href ?? '');
+                          if (uri != null &&
+                              ['http', 'https'].contains(uri.scheme)) {
+                            launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: _title,
+                              readOnly: _sending,
+                              maxLines: null,
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                height: 1.35,
+                                color: colors.text,
+                              ),
+                              decoration: const InputDecoration(
+                                hintText: '给文章起个标题',
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            Expanded(
+                              child: TextField(
+                                controller: _text,
+                                readOnly: _sending,
+                                focusNode: _bodyFocus,
+                                expands: true,
+                                maxLines: null,
+                                minLines: null,
+                                textAlignVertical: TextAlignVertical.top,
+                                keyboardType: TextInputType.multiline,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  height: 1.9,
+                                  color: colors.text,
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: '从这里开始，记录此刻的想法…',
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+              if (!_preview) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: SectionCard(
+                    padding: EdgeInsets.zero,
+                    child: SizedBox(
+                      height: 48,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        children: [
+                          _tool('标题', Icons.title, () => _insert('\n## ')),
+                          _tool(
+                            '加粗',
+                            Icons.format_bold,
+                            () => _insert('**', '**'),
+                          ),
+                          _tool(
+                            '斜体',
+                            Icons.format_italic,
+                            () => _insert('*', '*'),
+                          ),
+                          _tool(
+                            '列表',
+                            Icons.format_list_bulleted,
+                            () => _insert('\n- '),
+                          ),
+                          _tool(
+                            '引用',
+                            Icons.format_quote,
+                            () => _insert('\n> '),
+                          ),
+                          _tool(
+                            '代码',
+                            Icons.code,
+                            () => _insert('\n```\n', '\n```\n'),
+                          ),
+                          _tool('链接', Icons.link, _link),
+                          _tool('插入图片', Icons.image_outlined, _image),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _sending || _uploading
+                            ? null
+                            : () => _save('draft'),
+                        child: const Text('保存草稿'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _sending || _uploading
+                            ? null
+                            : () => _save('publish'),
+                        child: _sending
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                d.id != null && d.status != 'draft'
+                                    ? '更新文章'
+                                    : '发布文章',
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   Widget _tool(String tooltip, IconData icon, VoidCallback tap) => IconButton(
     tooltip: tooltip,
     onPressed: _sending || _uploading ? null : tap,
-    icon: Icon(icon, size: 21),
+    padding: EdgeInsets.zero,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    constraints: const BoxConstraints.tightFor(width: 42, height: 48),
+    icon: Icon(icon, size: 20, color: context.colors.textMuted),
   );
 }

@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+
+import '../../core/glass/glass.dart';
+import '../../core/widgets/app_widgets.dart';
+import '../../editor.dart';
+import '../../models.dart';
+import '../../services.dart';
+import '../../updates.dart';
+import '../articles/articles_tab.dart';
+import '../drafts/drafts_tab.dart';
+import '../settings/settings_tab.dart';
+
+/// 主壳：三页内容 + 悬浮流体玻璃底部导航。
+class HomeShell extends StatefulWidget {
+  const HomeShell({
+    super.key,
+    required this.api,
+    required this.drafts,
+    required this.user,
+    required this.onLogout,
+  });
+
+  final BlogApi api;
+  final DraftStore drafts;
+  final Map<String, dynamic> user;
+  final Future<void> Function() onLogout;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  final _pages = PageController();
+  final _updates = UpdateService();
+  int _index = 0;
+  int _revision = 0;
+
+  static const _items = <GlassNavItem>[
+    GlassNavItem(
+      icon: Icons.article_outlined,
+      activeIcon: Icons.article_rounded,
+      label: '文章',
+    ),
+    GlassNavItem(
+      icon: Icons.inventory_2_outlined,
+      activeIcon: Icons.inventory_2_rounded,
+      label: '草稿',
+    ),
+    GlassNavItem(
+      icon: Icons.settings_outlined,
+      activeIcon: Icons.settings_rounded,
+      label: '设置',
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _checkUpdates(quiet: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int index) {
+    if (index == _index) return;
+    setState(() => _index = index);
+    _pages.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _open({Draft? draft, int? id}) async {
+    try {
+      if (draft == null && id != null) {
+        final local = widget.drafts.forPost(id);
+        if (local != null && (local.dirty || local.pending != null)) {
+          if (!mounted) return;
+          final resume = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('有未同步的本地草稿'),
+              content: const Text('继续编辑本机内容，或打开服务器副本。本地草稿会保留在草稿箱。'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('打开服务器副本'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('继续本地草稿'),
+                ),
+              ],
+            ),
+          );
+          if (resume == null) return;
+          if (resume) draft = local;
+        }
+        draft ??= Draft()
+          ..adopt(await widget.api.map('post', query: {'id': id}));
+      }
+      if (!mounted) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EditorScreen(
+            draft: draft ?? Draft(),
+            api: widget.api,
+            store: widget.drafts,
+            loginOnly: widget.user['loginOnly'] == true,
+          ),
+        ),
+      );
+      if (mounted) setState(() => _revision++);
+    } catch (e) {
+      if (mounted) showMessage(context, e);
+    }
+  }
+
+  Future<void> _checkUpdates({bool quiet = false}) async {
+    try {
+      final release = await _updates.check();
+      if (!mounted) return;
+      if (release == null) {
+        if (!quiet) showMessage(context, '当前已是最新版本');
+        return;
+      }
+      await showUpdateDialog(context, _updates, release);
+    } catch (e) {
+      if (mounted && !quiet) showMessage(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBody: true,
+      body: PageView(
+        controller: _pages,
+        onPageChanged: (index) => setState(() => _index = index),
+        children: [
+          ArticlesTab(
+            api: widget.api,
+            revision: _revision,
+            onOpenPost: (id) => _open(id: id),
+            onNewPost: _open,
+            onShowDrafts: () => _goTo(1),
+          ),
+          DraftsTab(
+            drafts: widget.drafts,
+            onOpenDraft: (draft) => _open(draft: draft),
+            onNewPost: _open,
+          ),
+          SettingsTab(
+            user: widget.user,
+            onLogout: widget.onLogout,
+            onCheckUpdates: _checkUpdates,
+          ),
+        ],
+      ),
+      bottomNavigationBar: GlassBottomNav(
+        items: _items,
+        currentIndex: _index,
+        onTap: _goTo,
+      ),
+    );
+  }
+}

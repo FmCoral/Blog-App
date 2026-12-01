@@ -18,4 +18,5 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: php -l server/BlogApp/Plugin.php && php -l server/BlogApp/Action.php
+      - run: php -l server/BlogApp/Plugin.php && php -l server/BlogApp/Action.php && php -l server/BlogApp/Visibility.php
+      - run: php server/BlogApp/tests/visibility_test.php

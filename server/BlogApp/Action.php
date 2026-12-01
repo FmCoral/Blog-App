@@ -1,5 +1,6 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) { exit; }
+require_once __DIR__ . '/Visibility.php';
 
 class BlogApp_ApiError extends \RuntimeException {}
 
@@ -234,8 +235,8 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
         $fields = $this->fields((int)$edit['cid']);
         $markdown = str_starts_with($edit['text'] ?? '', '<!--markdown-->');
         $password = $edit['password'] ?? '';
-        $visibility = $password !== '' ? 'password' : $edit['status'];
-        return ['id' => $id, 'title' => $edit['title'],
+        $visibility = BlogApp_Visibility::of($edit['status'] ?? null, $password);
+        return ['id' => $id, 'title' => $this->decodeTitle($edit['title'] ?? ''),
             'text' => $markdown ? substr($edit['text'], 15) : ($edit['text'] ?? ''),
             'markdown' => $markdown, 'slug' => $row['slug'],
             'status' => $row['type'] === 'post_draft' ? 'draft' : $row['status'],
@@ -250,12 +251,22 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
                 ->from('table.contents')->where('parent = ? AND type = ?', $id, 'attachment')), 'cid'))];
     }
 
+    /** 核心落库时会用 htmlspecialchars 转义标题，接口按原文返回给客户端。 */
+    private function decodeTitle($raw): string
+    {
+        return html_entity_decode((string)$raw, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+    }
+
     private function posts(): array
     {
         $page = max(1, (int)($_GET['page'] ?? 1));
         $query = $this->db->select()->from('table.contents')->where('type IN ?', ['post', 'post_draft']);
         $search = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
-        if ($search !== '') { $query->where('title LIKE ?', '%' . $search . '%'); }
+        if ($search !== '') {
+            // LIKE 通配符按字面量匹配，避免用户输入 % 或 _ 时命中全部文章。
+            $escape = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+            $query->where('title LIKE ?', '%' . $escape . '%');
+        }
         $status = $_GET['status'] ?? 'all';
         if ($status === 'draft') {
             $parents = array_map('intval', array_column($this->db->fetchAll($this->db->select('parent')
@@ -269,7 +280,7 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
         foreach (array_slice($rows, 0, 20) as $row) {
             $draft = $this->revision((int)$row['cid']);
             $source = $draft ?: $row;
-            $items[] = ['id' => (int)$row['cid'], 'title' => $source['title'],
+            $items[] = ['id' => (int)$row['cid'], 'title' => $this->decodeTitle($source['title'] ?? ''),
                 'status' => $row['type'] === 'post_draft' ? 'draft' : $row['status'],
                 'hasRevision' => (bool)$draft, 'modified' => (int)$source['modified'],
                 'protected' => !empty($source['password']),
@@ -340,7 +351,19 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
             'allowPing' => (int)($source['allowPing'] ?? 0), 'allowFeed' => (int)($source['allowFeed'] ?? 1),
             'category' => $categories, 'tags' => implode(',', array_map('strval', (array)($this->input['tags'] ?? [])))];
         $saved = $editor->persist($contents, $publish);
-        return $this->detail($saved);
+        if (!$publish) {
+            // 核心会把 login_only 归一化为 publish，草稿需保留，否则重开或发布时会变成公开。
+            $row = $this->db->fetchRow($this->db->select('status')
+                ->from('table.contents')->where('cid = ?', $saved));
+            $stored = (string)($row['status'] ?? '');
+            $target = BlogApp_Visibility::draftStatus($visibility, $stored);
+            if ($target !== $stored) {
+                $this->db->query($this->db->update('table.contents')
+                    ->rows(['status' => $target])->where('cid = ?', $saved));
+            }
+        }
+        // 保存草稿时核心返回的是修订稿 id，接口始终以文章 id 回应。
+        return $this->detail($id ?: $saved);
     }
 
     private function upload(): array
@@ -391,6 +414,9 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
             // Content and successful retry receipt commit together on the write connection.
             $this->db->query('START TRANSACTION', \Typecho\Db::WRITE);
             try {
+                // 顺手清理过期回执，避免幂等表随时间无限增长。
+                $this->db->query($this->db->delete('table.blog_app_requests')
+                    ->where('created < ?', time() - 30 * 86400));
                 $response = $callback();
                 $this->db->query($this->db->insert('table.blog_app_requests')->rows([
                     'request_hash' => hash('sha256', $this->user->uid . ':' . $key),

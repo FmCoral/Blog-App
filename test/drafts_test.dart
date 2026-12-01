@@ -126,4 +126,19 @@ void main() {
       expect(reopened.items.single.text, '保留这些文字');
     },
   );
+
+  test(
+    'draft sync keeps login-only visibility in request and result',
+    () async {
+      final api = FakeApi()..responses.add(result(92, 'v1', '正文'));
+      final draft = Draft()
+        ..title = '中文标题'
+        ..text = '正文'
+        ..visibility = 'login_only';
+      await store.sync(api, draft, 'draft');
+      expect(api.received.single['visibility'], 'login_only');
+      expect(draft.visibility, 'login_only');
+      expect(draft.status, 'draft');
+    },
+  );
 }
