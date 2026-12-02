@@ -48,6 +48,13 @@ class _ArticlesTabState extends State<ArticlesTab>
   bool _more = false;
   String? _error;
 
+  /// 按「范围 + 关键词」缓存已加载的列表，来回切换时先显示旧数据再静默刷新。
+  final _postsCache = <String, List<Map<String, dynamic>>>{};
+  final _pageCache = <String, int>{};
+  final _moreCache = <String, bool>{};
+
+  String _key(String scope) => '$scope|${_search.text.trim()}';
+
   @override
   bool get wantKeepAlive => true;
 
@@ -72,6 +79,7 @@ class _ArticlesTabState extends State<ArticlesTab>
 
   Future<void> _load({bool next = false}) async {
     final generation = ++_generation;
+    final key = _key(_scope);
     setState(() {
       _loading = true;
       _error = null;
@@ -90,6 +98,9 @@ class _ArticlesTabState extends State<ArticlesTab>
         _posts = next ? [..._posts, ...items] : items;
         _page = page;
         _more = result['hasMore'] as bool;
+        _postsCache[key] = _posts;
+        _pageCache[key] = _page;
+        _moreCache[key] = _more;
       });
     } catch (e) {
       if (mounted && generation == _generation) {
@@ -102,14 +113,30 @@ class _ArticlesTabState extends State<ArticlesTab>
     }
   }
 
+  /// 换成缓存里的列表先显示；没有缓存就清空并转圈，避免旧列表一直挂着。
+  void _showCached(String key) {
+    final cached = _postsCache[key];
+    setState(() {
+      _posts = cached ?? [];
+      _page = _pageCache[key] ?? 0;
+      _more = _moreCache[key] ?? false;
+      _loading = cached == null;
+      _error = null;
+    });
+  }
+
   void _onSearchChanged(String value) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), _load);
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      _showCached(_key(_scope));
+      _load();
+    });
   }
 
   void _setScope(String value) {
     if (value == _scope) return;
     setState(() => _scope = value);
+    _showCached(_key(_scope));
     _load();
   }
 

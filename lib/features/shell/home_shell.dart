@@ -8,6 +8,7 @@ import '../../services.dart';
 import '../../updates.dart';
 import '../articles/articles_tab.dart';
 import '../drafts/drafts_tab.dart';
+import '../home/home_tab.dart';
 import '../settings/settings_tab.dart';
 
 /// 主壳：三页内容 + 悬浮流体玻璃底部导航。
@@ -36,6 +37,11 @@ class _HomeShellState extends State<HomeShell> {
   int _revision = 0;
 
   static const _items = <GlassNavItem>[
+    GlassNavItem(
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+      label: '首页',
+    ),
     GlassNavItem(
       icon: Icons.article_outlined,
       activeIcon: Icons.article_rounded,
@@ -83,6 +89,8 @@ class _HomeShellState extends State<HomeShell> {
     try {
       // 先收起键盘，返回首页时搜索框不会重新获得焦点。
       FocusManager.instance.primaryFocus?.unfocus();
+      // 没有指定草稿或文章就是新建，直接给一个空白草稿。
+      if (draft == null && id == null) draft = Draft();
       if (draft == null && id != null) {
         final local = widget.drafts.forPost(id);
         if (local != null && (local.dirty || local.pending != null)) {
@@ -152,6 +160,7 @@ class _HomeShellState extends State<HomeShell> {
         controller: _pages,
         onPageChanged: (index) => setState(() => _index = index),
         children: [
+          const HomeTab(url: 'https://blog.fmcoral.com'),
           ArticlesTab(
             api: widget.api,
             revision: _revision,
@@ -159,7 +168,7 @@ class _HomeShellState extends State<HomeShell> {
             canEditAll: widget.user['canEditAll'] != false,
             onOpenPost: (id) => _open(id: id),
             onNewPost: _open,
-            onShowDrafts: () => _goTo(1),
+            onShowDrafts: () => _goTo(2),
           ),
           DraftsTab(
             drafts: widget.drafts,
