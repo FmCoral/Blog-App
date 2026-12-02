@@ -46,9 +46,12 @@ class _HomeTabState extends State<HomeTab> with AutomaticKeepAliveClientMixin {
               // 进度到 100% 就撤掉遮罩，避免个别外部资源卡住时一直转圈。
               if (value >= 100) _loading = false;
             });
+            if (value >= 100) _padForNav();
           },
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            if (!mounted) return;
+            setState(() => _loading = false);
+            _padForNav();
           },
           onWebResourceError: (error) {
             if (error.isForMainFrame != false && mounted) {
@@ -78,49 +81,49 @@ class _HomeTabState extends State<HomeTab> with AutomaticKeepAliveClientMixin {
     final colors = context.colors;
     return SafeArea(
       bottom: false,
-      child: Column(
+      child: Stack(
         children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: _error == null
-                      ? WebViewWidget(controller: _controller)
-                      : _errorView(context),
-                ),
-                // 网页首次渲染前先盖一层加载提示，避免只看到一片空白。
-                if (_error == null && _loading)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: colors.bg,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(color: colors.brand),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              _progress > 0 ? '正在加载博客… $_progress%' : '正在加载博客…',
-                              style: AppText.caption.copyWith(
-                                color: colors.textMuted,
-                              ),
-                            ),
-                          ],
+          Positioned.fill(
+            child: _error == null
+                ? WebViewWidget(controller: _controller)
+                : _errorView(context),
+          ),
+          // 网页首次渲染前先盖一层加载提示，避免只看到一片空白。
+          if (_error == null && _loading)
+            Positioned.fill(
+              child: ColoredBox(
+                color: colors.bg,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: colors.brand),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        _progress > 0 ? '正在加载博客… $_progress%' : '正在加载博客…',
+                        style: AppText.caption.copyWith(
+                          color: colors.textMuted,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
-          // 给悬浮玻璃导航让出位置，网页底部内容不被遮住。
-          SizedBox(
-            height:
-                MediaQuery.paddingOf(context).bottom +
-                GlassBottomNav.contentInset,
-          ),
         ],
       ),
+    );
+  }
+
+  /// 网页铺满整屏，底部给悬浮导航补一段内边距，滚动到底时内容不被遮住。
+  void _padForNav() {
+    final inset =
+        GlassBottomNav.contentInset + MediaQuery.paddingOf(context).bottom;
+    _controller.runJavaScript(
+      "(function(){var s=document.getElementById('fmcoral-nav-space');"
+      "if(!s){s=document.createElement('style');s.id='fmcoral-nav-space';"
+      "document.head.appendChild(s);}"
+      "s.textContent='body{padding-bottom:${inset}px !important}';})();",
     );
   }
 

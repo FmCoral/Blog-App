@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_tokens.dart';
-import 'glass_shader.dart';
 import 'glass_tokens.dart';
 import 'liquid_glass.dart';
 
@@ -92,9 +91,11 @@ class _GlassBottomNavState extends State<GlassBottomNav>
         GlassSpec.of(context).copyWith(
           blurSigma: 30,
           vibrancy: 1.5,
-          tintOpacity: 0,
+          // 不用 shader 折射：折射形状按布局矩形算，而底栏会做果冻/按压缩放，
+          // 两者错位时玻璃会重影成两层。这里改用模糊 + 半透明白面。
+          tintOpacity: dark ? 0.88 : 0.78,
           highlightOpacity: 0,
-          borderOpacity: 0,
+          borderOpacity: dark ? 0.06 : 0.04,
           shadowOpacity: dark ? 0 : 0.10,
           shadowBlur: 22,
           shadowOffset: const Offset(0, 8),
@@ -139,23 +140,6 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                   width: width,
                   child: LiquidGlass(
                     spec: glassSpec,
-                    // 整条底栏交给 shader 折射背景，而不是只做模糊。
-                    optics: GlassOptics(
-                      bevel: 18,
-                      refraction: 12,
-                      dispersion: 0,
-                      frost: 14,
-                      // 暗色下换成比页面略亮的深灰，并改用亮细边；
-                      // 浅色下是白色 + 暗细边。
-                      tint: dark ? const Color(0xFF313238) : Colors.white,
-                      tintOpacity: dark ? 0.93 : 0.85,
-                      topLight: 0,
-                      bottomLight: 0,
-                      hairlineLight: dark ? 0.05 : 0,
-                      hairlineDark: dark ? 0 : 0.05,
-                      innerShadow: 0,
-                    ),
-                    // 必须是高度的一半：给 999 会被 Skia 按 x/y 分别缩放成椭圆角。
                     borderRadius: BorderRadius.circular(
                       GlassBottomNav._barHeight / 2,
                     ),

@@ -159,6 +159,9 @@ class _HomeShellState extends State<HomeShell> {
       extendBody: true,
       body: PageView(
         controller: _pages,
+        // 横向翻页和网页滚动会抢手势（斜着滑会被判成翻页），
+        // 统一改成只能点底部导航切换，页面切换动画保留。
+        physics: const NeverScrollableScrollPhysics(),
         onPageChanged: (index) => setState(() => _index = index),
         children: [
           const HomeTab(url: 'https://blog.fmcoral.com'),
