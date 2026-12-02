@@ -40,12 +40,15 @@ class GlassIconButton extends StatelessWidget {
       width: size,
       height: size,
       onTap: onTap,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(icon, size: iconSize, color: color ?? colors.text),
-          if (badge != null) Positioned(top: 8, right: 8, child: badge!),
-        ],
+      // LiquidGlass 里非定位子组件会落在左上角，这里撑满再居中。
+      child: SizedBox.expand(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(icon, size: iconSize, color: color ?? colors.text),
+            if (badge != null) Positioned(top: 8, right: 8, child: badge!),
+          ],
+        ),
       ),
     );
     if (tooltip != null) {
@@ -84,21 +87,23 @@ class GlassButton extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       height: height,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 16, color: fg),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            label,
-            style: AppText.caption.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w600,
+      child: SizedBox.expand(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: AppText.caption.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

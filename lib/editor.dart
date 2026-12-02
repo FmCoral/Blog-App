@@ -17,6 +17,7 @@ class EditorScreen extends StatefulWidget {
     required this.api,
     required this.store,
     required this.loginOnly,
+    this.canEditAll = false,
     this.draft,
     this.postId,
   }) : assert(draft != null || postId != null);
@@ -27,6 +28,9 @@ class EditorScreen extends StatefulWidget {
   final BlogApi api;
   final DraftStore store;
   final bool loginOnly;
+
+  /// 能直接发布、管理全部文章的账号，才看得到「待审核」这个内部状态。
+  final bool canEditAll;
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -526,6 +530,7 @@ class _EditorScreenState extends State<EditorScreen>
                         .where(
                           (e) =>
                               e.key != 'draft' &&
+                              (widget.canEditAll || e.key != 'waiting') &&
                               (widget.loginOnly || e.key != 'login_only'),
                         )
                         .map(

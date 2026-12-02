@@ -125,6 +125,7 @@ class _HomeShellState extends State<HomeShell> {
             api: widget.api,
             store: widget.drafts,
             loginOnly: widget.user['loginOnly'] == true,
+            canEditAll: widget.user['canEditAll'] == true,
             draft: draft,
             postId: draft == null ? id : null,
           ),
