@@ -4,6 +4,25 @@ import '../theme/app_tokens.dart';
 import 'glass_tokens.dart';
 import 'liquid_glass.dart';
 
+/// 小尺寸按钮用实心白面，不走背景模糊：44dp 的玻璃在真机上会露出
+/// 半透明填充和投影的接缝，反而显得脏。
+GlassSpec _buttonSpec(BuildContext context, GlassSpec? override) {
+  if (override != null) return override;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return GlassSpec.of(context).copyWith(
+    tint: dark ? const Color(0xFF1D2027) : Colors.white,
+    tintOpacity: 1,
+    highlightOpacity: 0,
+    borderOpacity: dark ? 0.10 : 0.06,
+    shadowOpacity: 0.05,
+    shadowBlur: 12,
+    shadowOffset: const Offset(0, 3),
+    ambientShadowOpacity: 0,
+    innerShadowOpacity: 0,
+    sheenOpacity: 0,
+  );
+}
+
 /// 玻璃图标按钮：44×44，圆角 12，可带轻提示。
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({
@@ -33,7 +52,8 @@ class GlassIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     Widget button = LiquidGlass(
-      spec: spec,
+      spec: _buttonSpec(context, spec),
+      enableBlur: false,
       borderRadius: BorderRadius.circular(
         circular ? size / 2 : AppRadius.inner,
       ),
@@ -82,7 +102,8 @@ class GlassButton extends StatelessWidget {
     final colors = context.colors;
     final fg = color ?? colors.text;
     return LiquidGlass(
-      spec: spec,
+      spec: _buttonSpec(context, spec),
+      enableBlur: false,
       borderRadius: BorderRadius.circular(height / 2),
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 16),
