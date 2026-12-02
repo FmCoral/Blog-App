@@ -143,6 +143,8 @@ class _EditorScreenState extends State<EditorScreen>
 
   Future<void> _persist() async {
     _autosave?.cancel();
+    // 只是打开看一眼、没有改动时不留本地副本，避免草稿箱越攒越多。
+    if (!d.dirty && d.pending == null) return;
     if (d.title.isEmpty &&
         d.text.isEmpty &&
         d.id == null &&

@@ -8,12 +8,13 @@ import '../../core/widgets/app_widgets.dart';
 import '../../models.dart';
 import '../../services.dart';
 
-/// 文章列表：搜索 + 状态筛选 + 分页。
+/// 文章列表：搜索 + 范围筛选 + 分页。
 class ArticlesTab extends StatefulWidget {
   const ArticlesTab({
     super.key,
     required this.api,
     required this.revision,
+    required this.canEditAll,
     required this.onOpenPost,
     required this.onNewPost,
     required this.onShowDrafts,
@@ -23,6 +24,9 @@ class ArticlesTab extends StatefulWidget {
 
   /// 外部写操作完成后自增，触发列表刷新。
   final int revision;
+
+  /// 编辑及以上账号可以切换「所有」，低权限账号只有「我的」。
+  final bool canEditAll;
 
   final Future<void> Function(int id) onOpenPost;
   final Future<void> Function() onNewPost;
@@ -38,7 +42,7 @@ class _ArticlesTabState extends State<ArticlesTab>
   Timer? _debounce;
   int _page = 0;
   int _generation = 0;
-  String _filter = 'all';
+  String _scope = 'mine';
   List<Map<String, dynamic>> _posts = [];
   bool _loading = true;
   bool _more = false;
@@ -76,7 +80,7 @@ class _ArticlesTabState extends State<ArticlesTab>
       final page = next ? _page + 1 : 1;
       final result = await widget.api.map(
         'posts',
-        query: {'q': _search.text.trim(), 'status': _filter, 'page': page},
+        query: {'q': _search.text.trim(), 'scope': _scope, 'page': page},
       );
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -103,9 +107,9 @@ class _ArticlesTabState extends State<ArticlesTab>
     _debounce = Timer(const Duration(milliseconds: 400), _load);
   }
 
-  void _setFilter(String value) {
-    if (value == _filter) return;
-    setState(() => _filter = value);
+  void _setScope(String value) {
+    if (value == _scope) return;
+    setState(() => _scope = value);
     _load();
   }
 
@@ -149,18 +153,18 @@ class _ArticlesTabState extends State<ArticlesTab>
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
-                for (final entry in const {
-                  'all': '全部',
-                  'published': '已发布',
-                  'draft': '草稿',
-                }.entries) ...[
+                GlassChip(
+                  label: '我的',
+                  selected: _scope == 'mine',
+                  onTap: () => _setScope('mine'),
+                ),
+                if (widget.canEditAll) ...[
+                  const SizedBox(width: AppSpacing.sm),
                   GlassChip(
-                    label: entry.value,
-                    selected: _filter == entry.key,
-                    onTap: () => _setFilter(entry.key),
+                    label: '所有',
+                    selected: _scope == 'all',
+                    onTap: () => _setScope('all'),
                   ),
-                  if (entry.key != 'draft')
-                    const SizedBox(width: AppSpacing.sm),
                 ],
               ],
             ),

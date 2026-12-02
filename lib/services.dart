@@ -148,8 +148,12 @@ class DraftStore extends ChangeNotifier {
     return store;
   }
 
+  /// 草稿箱只显示还没同步或改动未落盘的内容，未改动的服务器副本不占位置。
   List<Draft> get items =>
-      _drafts.values.map((d) => d.copy()).toList()
+      _drafts.values
+          .where((d) => d.dirty || d.pending != null)
+          .map((d) => d.copy())
+          .toList()
         ..sort((a, b) => b.updated.compareTo(a.updated));
   Draft? forPost(int id) {
     for (final d in items) {

@@ -275,8 +275,11 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
     private function posts(): array
     {
         $page = max(1, (int)($_GET['page'] ?? 1));
-        $query = $this->db->select()->from('table.contents')->where('type IN ?', ['post', 'post_draft']);
-        if (!$this->canEditAll()) {
+        $query = $this->db->select()->from('table.contents')
+            ->where('type = ?', 'post')->where('status <> ?', 'waiting');
+        // 列表只展示已发布文章；「我的」或低权限账号只看自己的。
+        $scope = ($_GET['scope'] ?? 'all') === 'mine' ? 'mine' : 'all';
+        if ($scope === 'mine' || !$this->canEditAll()) {
             $query->where('authorId = ?', (int)$this->user->uid);
         }
         $search = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
@@ -285,12 +288,6 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
             $escape = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
             $query->where('title LIKE ?', '%' . $escape . '%');
         }
-        $status = $_GET['status'] ?? 'all';
-        if ($status === 'draft') {
-            $parents = array_map('intval', array_column($this->db->fetchAll($this->db->select('parent')
-                ->from('table.contents')->where('type = ?', 'revision')), 'parent'));
-            $query->where('type = ? OR cid IN ?', 'post_draft', $parents ?: [0]);
-        } elseif ($status === 'published') { $query->where('type = ?', 'post'); }
         // 列表按发布时间排序，编辑旧文章不会把它顶到最前面。
         $rows = $this->db->fetchAll($query->order('created', \Typecho\Db::SORT_DESC)->limit(21)->offset(($page - 1) * 20));
         $more = count($rows) > 20;
@@ -299,7 +296,7 @@ class BlogApp_Action extends \Typecho\Widget implements \Widget\ActionInterface
             $draft = $this->revision((int)$row['cid']);
             $source = $draft ?: $row;
             $items[] = ['id' => (int)$row['cid'], 'title' => $this->decodeTitle($source['title'] ?? ''),
-                'status' => $row['type'] === 'post_draft' ? 'draft' : $row['status'],
+                'status' => $row['status'],
                 'hasRevision' => (bool)$draft, 'created' => (int)($row['created'] ?? 0),
                 'protected' => !empty($source['password']),
                 'excerpt' => mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags($source['text'] ?? ''))), 0, 120)];

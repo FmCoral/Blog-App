@@ -155,6 +155,8 @@ class _HomeShellState extends State<HomeShell> {
           ArticlesTab(
             api: widget.api,
             revision: _revision,
+            // 旧会话里没有这个字段，默认按可管理全部处理；服务端仍会按权限过滤。
+            canEditAll: widget.user['canEditAll'] != false,
             onOpenPost: (id) => _open(id: id),
             onNewPost: _open,
             onShowDrafts: () => _goTo(1),
