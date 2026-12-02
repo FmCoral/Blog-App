@@ -30,11 +30,17 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final _pages = PageController();
   final _updates = UpdateService();
   int _index = 0;
   int _revision = 0;
+
+  /// 编辑器盖在首页上时，首页也算不在前台（长时间写作时网页不必常驻）。
+  bool _editing = false;
+
+  /// App 退到后台（切走应用、锁屏）时首页同样不在前台。
+  bool _background = false;
 
   static const _items = <GlassNavItem>[
     GlassNavItem(
@@ -62,6 +68,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _checkUpdates(quiet: true),
     );
@@ -69,8 +76,15 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pages.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final background = state != AppLifecycleState.resumed;
+    if (background != _background) setState(() => _background = background);
   }
 
   void _goTo(int index) {
@@ -118,6 +132,7 @@ class _HomeShellState extends State<HomeShell> {
       }
       if (!mounted) return;
       // 立即进编辑器，由编辑器自己在页内加载详情并转圈。
+      setState(() => _editing = true);
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
@@ -136,6 +151,7 @@ class _HomeShellState extends State<HomeShell> {
       if (mounted) showMessage(context, e);
     } finally {
       _opening = false;
+      if (mounted && _editing) setState(() => _editing = false);
     }
   }
 
@@ -164,7 +180,11 @@ class _HomeShellState extends State<HomeShell> {
         physics: const NeverScrollableScrollPhysics(),
         onPageChanged: (index) => setState(() => _index = index),
         children: [
-          const HomeTab(url: 'https://blog.fmcoral.com'),
+          HomeTab(
+            url: 'https://blog.fmcoral.com',
+            // 离开首页（或进编辑器、退到后台）后由首页自己延时卸载网页，省电省内存。
+            active: _index == 0 && !_editing && !_background,
+          ),
           ArticlesTab(
             api: widget.api,
             revision: _revision,
