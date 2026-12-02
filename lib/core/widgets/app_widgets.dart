@@ -28,7 +28,7 @@ class PageHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, AppSpacing.sm, 0, AppSpacing.md),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -50,14 +50,18 @@ class PageHeader extends StatelessWidget {
           ),
           if (actions.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.md),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < actions.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.sm),
-                  actions[i],
+            // 按钮比标题行高，上提一点让图标和标题视觉居中对齐。
+            Transform.translate(
+              offset: const Offset(0, -5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < actions.length; i++) ...[
+                    if (i > 0) const SizedBox(width: AppSpacing.sm),
+                    actions[i],
+                  ],
                 ],
-              ],
+              ),
             ),
           ],
         ],

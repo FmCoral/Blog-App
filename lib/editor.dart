@@ -141,6 +141,42 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  /// 表单字段标题：固定在输入框上方的小字，不在框内浮动。
+  Widget _fieldLabel(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    child: Text(
+      text,
+      style: AppText.caption.copyWith(
+        color: context.colors.textMuted,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+  );
+
+  /// 统一的输入框样式：白底、细边、焦点变绿。
+  InputDecoration _field({Widget? suffix}) {
+    final colors = context.colors;
+    final border = OutlineInputBorder(
+      borderRadius: AppRadius.innerAll,
+      borderSide: BorderSide(color: colors.border),
+    );
+    return InputDecoration(
+      isDense: true,
+      filled: true,
+      fillColor: colors.surface,
+      suffixIcon: suffix,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 14,
+      ),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: BorderSide(color: colors.brand, width: 1.5),
+      ),
+    );
+  }
+
   Future<void> _persist() async {
     _autosave?.cancel();
     // 只是打开看一眼、没有改动时不留本地副本，避免草稿箱越攒越多。
@@ -445,12 +481,10 @@ class _EditorScreenState extends State<EditorScreen>
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
+                  _fieldLabel('标签'),
                   TextField(
                     controller: tags,
-                    decoration: const InputDecoration(
-                      labelText: '标签',
-                      hintText: '用逗号分隔',
-                    ),
+                    decoration: _field(),
                     onChanged: (value) {
                       d.tags = value
                           .split(RegExp('[,，]'))
@@ -484,56 +518,64 @@ class _EditorScreenState extends State<EditorScreen>
                       ),
                     ),
                   const SizedBox(height: 18),
-                  DropdownButtonFormField<String>(
-                    initialValue: d.visibility,
-                    decoration: const InputDecoration(labelText: '可见性'),
-                    items: visibilityLabels.entries
+                  _fieldLabel('可见性'),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: visibilityLabels.entries
                         .where(
                           (e) =>
                               e.key != 'draft' &&
                               (widget.loginOnly || e.key != 'login_only'),
                         )
                         .map(
-                          (e) => DropdownMenuItem(
-                            value: e.key,
-                            child: Text(e.value),
+                          (e) => ChoiceChip(
+                            label: Text(e.value),
+                            selected: d.visibility == e.key,
+                            onSelected: (_) {
+                              sheetState(() => d.visibility = e.key);
+                              _changed();
+                            },
                           ),
                         )
                         .toList(),
-                    onChanged: (value) {
-                      sheetState(() => d.visibility = value!);
-                      _changed();
-                    },
                   ),
                   if (d.visibility == 'password')
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
-                      child: TextField(
-                        controller: password,
-                        decoration: const InputDecoration(labelText: '文章访问密码'),
-                        onChanged: (value) {
-                          d.password = value;
-                          _changed();
-                        },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _fieldLabel('文章访问密码'),
+                          TextField(
+                            controller: password,
+                            decoration: _field(),
+                            onChanged: (value) {
+                              d.password = value;
+                              _changed();
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   const SizedBox(height: 18),
+                  _fieldLabel('文章摘要（可选）'),
                   TextField(
                     controller: excerpt,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: '文章摘要（可选）'),
+                    decoration: _field(),
                     onChanged: (value) {
                       d.setField('excerpt', value);
                       _changed();
                     },
                   ),
                   const SizedBox(height: 18),
+                  _fieldLabel('封面图片 URL（可选）'),
                   TextField(
                     controller: banner,
                     keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: '封面图片 URL（可选）',
-                      suffixIcon: IconButton(
+                    decoration: _field(
+                      suffix: IconButton(
                         tooltip: '从相册上传封面',
                         icon: const Icon(Icons.photo_library_outlined),
                         onPressed: _uploading
@@ -554,38 +596,62 @@ class _EditorScreenState extends State<EditorScreen>
                     },
                   ),
                   const SizedBox(height: 18),
-                  DropdownButtonFormField<String>(
-                    initialValue:
-                        ['0', '1', '2'].contains(d.field('bannerStyle'))
-                        ? d.field('bannerStyle')
-                        : '0',
-                    decoration: const InputDecoration(labelText: '正文主图样式'),
-                    items: const [
-                      DropdownMenuItem(value: '0', child: Text('显示在顶部')),
-                      DropdownMenuItem(value: '1', child: Text('显示在顶部并模糊')),
-                      DropdownMenuItem(value: '2', child: Text('不显示')),
-                    ],
-                    onChanged: (value) {
-                      d.setField('bannerStyle', value!);
-                      _changed();
-                    },
+                  _fieldLabel('正文主图样式'),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: const {'0': '显示在顶部', '1': '显示在顶部并模糊', '2': '不显示'}
+                        .entries
+                        .map(
+                          (e) => ChoiceChip(
+                            label: Text(e.value),
+                            selected:
+                                ([
+                                      '0',
+                                      '1',
+                                      '2',
+                                    ].contains(d.field('bannerStyle'))
+                                    ? d.field('bannerStyle')
+                                    : '0') ==
+                                e.key,
+                            onSelected: (_) {
+                              sheetState(
+                                () => d.setField('bannerStyle', e.key),
+                              );
+                              _changed();
+                            },
+                          ),
+                        )
+                        .toList(),
                   ),
                   const SizedBox(height: 18),
-                  DropdownButtonFormField<String>(
-                    initialValue:
-                        ['0', '1', '2'].contains(d.field('bannerascover'))
-                        ? d.field('bannerascover')
-                        : '1',
-                    decoration: const InputDecoration(labelText: '列表封面样式'),
-                    items: const [
-                      DropdownMenuItem(value: '1', child: Text('显示在标题上方')),
-                      DropdownMenuItem(value: '2', child: Text('作为标题背景')),
-                      DropdownMenuItem(value: '0', child: Text('不显示')),
-                    ],
-                    onChanged: (value) {
-                      d.setField('bannerascover', value!);
-                      _changed();
-                    },
+                  _fieldLabel('列表封面样式'),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: const {'1': '显示在标题上方', '2': '作为标题背景', '0': '不显示'}
+                        .entries
+                        .map(
+                          (e) => ChoiceChip(
+                            label: Text(e.value),
+                            selected:
+                                ([
+                                      '0',
+                                      '1',
+                                      '2',
+                                    ].contains(d.field('bannerascover'))
+                                    ? d.field('bannerascover')
+                                    : '1') ==
+                                e.key,
+                            onSelected: (_) {
+                              sheetState(
+                                () => d.setField('bannerascover', e.key),
+                              );
+                              _changed();
+                            },
+                          ),
+                        )
+                        .toList(),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -807,7 +873,12 @@ class _EditorScreenState extends State<EditorScreen>
                     : Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: _fieldLabel('标题'),
+                            ),
                             TextField(
                               controller: _title,
                               readOnly: _sending,
@@ -819,17 +890,17 @@ class _EditorScreenState extends State<EditorScreen>
                                 color: colors.text,
                               ),
                               decoration: const InputDecoration(
-                                hintText: '给文章起个标题',
                                 filled: false,
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 contentPadding: EdgeInsets.symmetric(
-                                  vertical: 14,
+                                  vertical: 8,
                                 ),
                               ),
                             ),
                             const Divider(height: 1),
+                            _fieldLabel('正文'),
                             Expanded(
                               child: TextField(
                                 controller: _text,
@@ -846,13 +917,12 @@ class _EditorScreenState extends State<EditorScreen>
                                   color: colors.text,
                                 ),
                                 decoration: const InputDecoration(
-                                  hintText: '从这里开始，记录此刻的想法…',
                                   filled: false,
                                   border: InputBorder.none,
                                   enabledBorder: InputBorder.none,
                                   focusedBorder: InputBorder.none,
                                   contentPadding: EdgeInsets.symmetric(
-                                    vertical: 18,
+                                    vertical: 8,
                                   ),
                                 ),
                               ),
