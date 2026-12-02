@@ -10,6 +10,7 @@ import '../articles/articles_tab.dart';
 import '../drafts/drafts_tab.dart';
 import '../home/home_tab.dart';
 import '../settings/settings_tab.dart';
+import '../updates/update_screen.dart';
 
 /// 主壳：三页内容 + 悬浮流体玻璃底部导航。
 class HomeShell extends StatefulWidget {
@@ -69,9 +70,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _checkUpdates(quiet: true),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdates());
   }
 
   @override
@@ -155,17 +154,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _checkUpdates({bool quiet = false}) async {
+  /// 启动时静默检查：只有发现新版本才提示，点击「查看」进入独立更新页。
+  Future<void> _checkUpdates() async {
     try {
       final release = await _updates.check();
-      if (!mounted) return;
-      if (release == null) {
-        if (!quiet) showMessage(context, '当前已是最新版本');
-        return;
-      }
-      await showUpdateDialog(context, _updates, release);
-    } catch (e) {
-      if (mounted && !quiet) showMessage(context, e);
+      if (!mounted || release == null) return;
+      final navigator = Navigator.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('发现新版本 ${release.version}'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: '查看',
+            onPressed: () => navigator.push(
+              MaterialPageRoute<void>(
+                builder: (_) => UpdateScreen.release(release),
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      // 自动检查失败不打扰用户。
     }
   }
 
@@ -199,11 +211,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             onOpenDraft: (draft) => _open(draft: draft),
             onNewPost: _open,
           ),
-          SettingsTab(
-            user: widget.user,
-            onLogout: widget.onLogout,
-            onCheckUpdates: _checkUpdates,
-          ),
+          SettingsTab(user: widget.user, onLogout: widget.onLogout),
         ],
       ),
       bottomNavigationBar: GlassBottomNav(

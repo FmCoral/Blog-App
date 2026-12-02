@@ -131,25 +131,26 @@ class UpdateService {
       await native.invokeMethod<bool>('install', {'path': apk.path}) ?? false;
 }
 
-Future<void> showUpdateDialog(
+/// 下载更新弹窗：只负责下载进度与调起安装，版本说明由更新页展示。
+Future<void> showUpdateDownloadDialog(
   BuildContext context,
   UpdateService service,
   Release release,
 ) => showDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _UpdateDialog(service: service, release: release),
+  builder: (_) => _DownloadDialog(service: service, release: release),
 );
 
-class _UpdateDialog extends StatefulWidget {
-  const _UpdateDialog({required this.service, required this.release});
+class _DownloadDialog extends StatefulWidget {
+  const _DownloadDialog({required this.service, required this.release});
   final UpdateService service;
   final Release release;
   @override
-  State<_UpdateDialog> createState() => _UpdateDialogState();
+  State<_DownloadDialog> createState() => _DownloadDialogState();
 }
 
-class _UpdateDialogState extends State<_UpdateDialog> {
+class _DownloadDialogState extends State<_DownloadDialog> {
   bool _busy = false;
   double _progress = 0;
   String? _error;
@@ -193,18 +194,12 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
-      title: Text('发现新版本 ${widget.release.version}'),
+      title: Text('下载更新 ${widget.release.version}'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.release.notes.isEmpty
-                  ? '更新体验与问题修复。'
-                  : widget.release.notes,
-            ),
-            const SizedBox(height: 16),
             Text(
               '安装包 ${(widget.release.size / 1024 / 1024).toStringAsFixed(1)} MB',
             ),

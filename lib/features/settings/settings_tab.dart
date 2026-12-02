@@ -5,19 +5,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/glass/glass.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../updates/update_screen.dart';
 
 /// 设置页：账号、更新与站点入口。
 class SettingsTab extends StatefulWidget {
-  const SettingsTab({
-    super.key,
-    required this.user,
-    required this.onLogout,
-    required this.onCheckUpdates,
-  });
+  const SettingsTab({super.key, required this.user, required this.onLogout});
 
   final Map<String, dynamic> user;
   final Future<void> Function() onLogout;
-  final Future<void> Function() onCheckUpdates;
 
   @override
   State<SettingsTab> createState() => _SettingsTabState();
@@ -128,7 +123,12 @@ class _SettingsTabState extends State<SettingsTab>
                     builder: (_, snapshot) =>
                         Text('当前版本 ${snapshot.data?.version ?? '…'}'),
                   ),
-                  onTap: widget.onCheckUpdates,
+                  // 请求放在更新页里发起，页面自己展示检查中 / 失败 / 结果。
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const UpdateScreen.check(),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1, indent: 48),
                 _SettingRow(
