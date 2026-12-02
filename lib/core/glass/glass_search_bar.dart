@@ -53,8 +53,22 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    // 搜索框是平铺在列表里的控件，用平薄的卡片阴影，别做成悬浮玻璃。
+    final spec =
+        widget.spec ??
+        GlassSpec.of(context).copyWith(
+          tintOpacity: 0.94,
+          shadowOpacity: 0.03,
+          shadowBlur: 6,
+          shadowOffset: const Offset(0, 2),
+          ambientShadowOpacity: 0,
+          innerShadowOpacity: 0,
+          sheenOpacity: 0,
+          borderOpacity: 0.05,
+        );
     return LiquidGlass(
-      spec: widget.spec,
+      spec: spec,
+      enableBlur: false,
       borderRadius: BorderRadius.circular(AppRadius.pill),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SizedBox(

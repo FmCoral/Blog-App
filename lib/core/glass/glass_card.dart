@@ -57,8 +57,22 @@ class GlassChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final fg = selected ? colors.brandText : colors.textMuted;
+    // 胶囊是一排小控件，阴影收到几乎看不见，只留一点边线。
+    final baseSpec =
+        spec ??
+        GlassSpec.of(context).copyWith(
+          tintOpacity: 0.94,
+          shadowOpacity: 0.03,
+          shadowBlur: 6,
+          shadowOffset: const Offset(0, 2),
+          ambientShadowOpacity: 0,
+          innerShadowOpacity: 0,
+          sheenOpacity: 0,
+          borderOpacity: 0.05,
+        );
     return LiquidGlass(
-      spec: spec,
+      spec: baseSpec,
+      enableBlur: false,
       tint: selected ? colors.brand : null,
       tintOpacity: selected ? 0.16 : null,
       borderRadius: BorderRadius.circular(AppRadius.pill),
